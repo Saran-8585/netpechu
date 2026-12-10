@@ -69,6 +69,7 @@ class Messenger(private val context: Context) {
     private val me get() = db.setting("accountId") ?: error("not signed in")
 
     init {
+        loadSaved()
         val token = db.setting("token")
         val server = db.setting("server")
         if (token != null && server != null) {
@@ -78,8 +79,12 @@ class Messenger(private val context: Context) {
     }
 
     val signedIn get() = api != null
-    val savedServer get() = db.setting("server")
-    val savedUsername get() = db.setting("username")
+    // Cached: the UI reads these on the main thread, and erase/restore briefly close the database.
+    @Volatile var savedServer: String? = null
+        private set
+    @Volatile var savedUsername: String? = null
+        private set
+    private fun loadSaved() { savedServer = db.setting("server"); savedUsername = db.setting("username") }
 
     private fun cachedAccount() = Account(
         db.setting("accountId") ?: "", db.setting("username") ?: "", db.setting("email") ?: "",
@@ -113,6 +118,7 @@ class Messenger(private val context: Context) {
         db.setSetting("token", client.token)
         db.setSetting("accountId", res.getString("accountId"))
         db.setSetting("username", username)
+        loadSaved()
         api = client
         refreshAccount(client)
         changed()
@@ -142,6 +148,7 @@ class Messenger(private val context: Context) {
         mediaDir.deleteRecursively()
         DbKey.clear(context)
         db = Db(dbFile, DbKey.getOrCreate(context))
+        loadSaved()
         crypto = newCrypto()
         changed()
     }
@@ -163,6 +170,7 @@ class Messenger(private val context: Context) {
         DbKey.set(context, entries.getValue("dbKey"))
         db = Db(dbFile, entries.getValue("dbKey"))
         db.setSetting("token", null) // log in again on this phone
+        loadSaved()
         crypto = newCrypto()
         changed()
     }

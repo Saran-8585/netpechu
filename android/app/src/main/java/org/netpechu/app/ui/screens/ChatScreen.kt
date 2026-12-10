@@ -240,7 +240,7 @@ private fun MediaContent(messenger: Messenger, m: Message, fg: Color, meta: Colo
             Spacer(Modifier.width(8.dp))
             Column {
                 Text(media.optString("name", "File"), color = fg, style = MaterialTheme.typography.bodyLarge)
-                Text("${mime.substringAfter('/').uppercase()} · ${media.optLong("size") / 1024} KB", color = meta, style = MaterialTheme.typography.bodySmall)
+                Text("${mime.substringAfter('/').uppercase()} · ${android.text.format.Formatter.formatShortFileSize(context, media.optLong("size"))}", color = meta, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
