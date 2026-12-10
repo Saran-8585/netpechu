@@ -1,5 +1,5 @@
 // Integration test. Needs a throwaway Postgres: TEST_DATABASE_URL=postgres://... npm test
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -73,6 +73,9 @@ test('sign up, key exchange, relay, ack, media expiry', { skip: !url && 'TEST_DA
   const up = await app.inject({ method: 'POST', url: '/v1/media', headers: { ...asA, 'content-type': 'application/octet-stream' }, payload: Buffer.from([1, 2, 3]) });
   assert.equal(up.statusCode, 201);
   const mediaUrl = `/v1/media/${up.json().id}`;
+  const big = await app.inject({ method: 'POST', url: '/v1/media', headers: { ...asA, 'content-type': 'application/octet-stream' }, payload: Buffer.alloc(1024 * 1024 + 1) });
+  assert.equal(big.statusCode, 413);
+  assert.deepEqual((await readdir(mediaDir)).filter(f => f.endsWith('.part')), []);
   assert.deepEqual([...(await app.inject({ method: 'GET', url: mediaUrl, headers: asB })).rawPayload], [1, 2, 3]);
   await db.query("UPDATE media SET created_at = now() - interval '16 days'");
   await sweep(db, mediaDir, 15, 30);

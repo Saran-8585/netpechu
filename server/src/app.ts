@@ -1,4 +1,8 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, rename, unlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { join } from 'node:path';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
@@ -426,21 +430,38 @@ export async function buildApp(opts: AppOptions) {
       return reply.code(204).send();
     });
 
-    authed.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: opts.mediaMaxBytes }, (_req, body, done) => done(null, body));
+    // Media streams to disk, so a big upload never sits in memory. Fastify's bodyLimit does not apply to raw streams.
+    authed.addContentTypeParser('application/octet-stream', (_req, payload, done) => done(null, payload));
 
-    // shortcut: buffers the whole upload in memory; stream to disk/S3 if uploads get large or busy.
-    authed.post<{ Body: Buffer }>('/v1/media', { bodyLimit: opts.mediaMaxBytes }, async (req, reply) => {
-      if (!Buffer.isBuffer(req.body)) return reply.code(415).send({ error: 'expected application/octet-stream' });
-      const { rows } = await db.query<{ id: string }>('INSERT INTO media (uploader_id, size) VALUES ($1, $2) RETURNING id', [req.accountId, req.body.length]);
-      const id = rows[0]!.id;
-      await writeFile(join(opts.mediaDir, id), req.body);
+    authed.post<{ Body: NodeJS.ReadableStream }>('/v1/media', async (req, reply) => {
+      if (req.headers['content-type'] !== 'application/octet-stream') return reply.code(415).send({ error: 'expected application/octet-stream' });
+      if (Number(req.headers['content-length'] ?? 0) > opts.mediaMaxBytes) return reply.code(413).send({ error: 'too_large' });
+      const id = randomUUID();
+      const path = join(opts.mediaDir, id);
+      let size = 0;
+      const limit = new Transform({
+        transform(chunk: Buffer, _enc, next) {
+          size += chunk.length;
+          next(size > opts.mediaMaxBytes ? new Error('too_large') : null, chunk);
+        },
+      });
+      try {
+        await pipeline(req.body, limit, createWriteStream(`${path}.part`));
+        await rename(`${path}.part`, path);
+        await db.query('INSERT INTO media (id, uploader_id, size) VALUES ($1, $2, $3)', [id, req.accountId, size]);
+      } catch (e) {
+        await unlink(`${path}.part`).catch(() => {});
+        await unlink(path).catch(() => {});
+        if ((e as Error).message === 'too_large') return reply.code(413).send({ error: 'too_large' });
+        throw e;
+      }
       return reply.code(201).send({ id });
     });
 
     authed.get<{ Params: { id: string } }>('/v1/media/:id', { schema: { params: { type: 'object', properties: { id: uuid } } } }, async (req, reply) => {
-      const exists = (await db.query('SELECT 1 FROM media WHERE id = $1', [req.params.id])).rowCount;
-      if (!exists) return reply.code(410).send({ error: 'expired' });
-      return reply.type('application/octet-stream').send(await readFile(join(opts.mediaDir, req.params.id)));
+      const { rows } = await db.query<{ size: string }>('SELECT size FROM media WHERE id = $1', [req.params.id]);
+      if (!rows[0]) return reply.code(410).send({ error: 'expired' });
+      return reply.type('application/octet-stream').header('content-length', rows[0].size).send(createReadStream(join(opts.mediaDir, req.params.id)));
     });
   });
 
