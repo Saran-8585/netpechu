@@ -77,6 +77,7 @@ NETPECHU_E2E_SERVER=http://localhost:8080 NETPECHU_E2E_INVITE=<code> NETPECHU_E2
 ```
 
 It echoes texts, confirms media decrypts, answers in groups, and stops on "done" or after 10 minutes.
+`LiveE2ETest` is the unattended version (three scripted clients, same variables, invite with 3+ uses); CI runs it nightly.
 
 ## Status
 
