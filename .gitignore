@@ -1,0 +1,29 @@
+# Dependencies and build output
+node_modules/
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+
+# Local config and secrets: never commit
+.env
+*.env
+!.env.example
+deploy/secrets/*
+!deploy/secrets/.gitignore
+*.jks
+*.keystore
+*.p12
+google-services.json
+local.properties
+
+# Runtime data
+server/data/
+
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+*.log

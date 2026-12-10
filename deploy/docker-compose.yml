@@ -1,0 +1,51 @@
+services:
+  server:
+    # Release images: set NETPECHU_IMAGE and NETPECHU_VERSION in .env, then `docker compose pull`.
+    # Unset, Compose builds the image from ../server.
+    image: ${NETPECHU_IMAGE:-netpechu-server}:${NETPECHU_VERSION:-local}
+    build: ../server
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://netpechu:${POSTGRES_PASSWORD}@db:5432/netpechu
+      MEDIA_DIR: /data/media
+      PUBLIC_URL: https://${DOMAIN}
+    volumes:
+      - media:/data/media
+      - ./secrets:/secrets:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: netpechu
+      POSTGRES_DB: netpechu
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "netpechu"]
+      interval: 5s
+      retries: 10
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on:
+      - server
+
+volumes:
+  media:
+  pgdata:
+  caddy:
