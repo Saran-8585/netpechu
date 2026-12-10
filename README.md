@@ -91,8 +91,9 @@ v1 feature-complete:
   offline queue, SQLCipher storage, encrypted backup file.
 
 Checked end to end on an Android 16 emulator against a local server: sign up, log in, direct
-chat, group chat, photo, receipts, safety code. Not yet checked: real FCM push, real SMTP,
-Caddy TLS on a public domain, voice notes and files on a real phone.
+chat, group chat, photo, voice note, file, receipts, safety code, backup then erase then restore.
+The full Compose stack runs behind Caddy TLS (local CA). Not yet checked: real FCM push, real
+SMTP, Let's Encrypt on a public domain, a real phone.
 
 ## Licence
 

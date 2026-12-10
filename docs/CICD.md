@@ -3,7 +3,8 @@
 Status: done: CI (`.github/workflows/ci.yml`), release (`release.yml`), Dependabot and the Compose image switch.
 The image gets an SBOM and provenance attestation rather than a cosign signature.
 Nightly (`nightly.yml`): emulator device tests, plus `LiveE2ETest` (three scripted clients) against the server image.
-Still to do: community APK workflow, CodeQL, gitleaks, and branch protection (set in repo settings).
+Community builds with push: `community-apk.yml`. CodeQL and gitleaks: `security.yml`.
+Still to do in repo settings once on GitHub: branch protection, the `release` environment and its secrets.
 Assumes GitHub + GitHub Actions (free for public repos). Images go to GHCR, APKs to GitHub Releases.
 
 ## 1. On every pull request and push to `main` (CI)
